@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+# Never commit datasets; they live in HDFS
+*.csv.gz
+*.parquet
+/downloads/
+.venv/

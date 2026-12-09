@@ -1,0 +1,130 @@
+# Malicious URL Detection on Hadoop: local multi-node cluster.
+#
+#   docker compose up -d --build                       core + 2 workers
+#   docker compose --profile big up -d                 core + 4 workers
+#   docker compose --profile hbase up -d               core + 2 workers + HBase
+#   docker compose --profile big --profile hbase up -d everything
+#   docker compose exec client bash                    open a shell to run jobs
+#   docker compose down                                stop (data in HDFS is kept)
+#   docker compose down -v                             stop AND delete all HDFS data
+#
+# Web pages on your laptop:
+#   HDFS NameNode   http://localhost:9870
+#   YARN            http://localhost:8088
+#   Spark job UI    http://localhost:4040  (only while a job runs)
+#   HBase master    http://localhost:16010
+
+name: urlhadoop
+
+x-hadoop: &hadoop
+  image: urlhadoop-base:1.0
+  build: ./docker
+  restart: unless-stopped
+
+services:
+  namenode:
+    <<: *hadoop
+    hostname: namenode
+    command: ["namenode"]
+    ports: ["9870:9870"]
+    volumes:
+      - ./conf:/conf:ro
+      - namenode-data:/hadoop/dfs/name
+
+  resourcemanager:
+    <<: *hadoop
+    hostname: resourcemanager
+    command: ["resourcemanager"]
+    ports: ["8088:8088"]
+    volumes:
+      - ./conf:/conf:ro
+    depends_on: [namenode]
+
+  # Each worker gets 1 CPU core, so that "N workers" really means N times
+  # the computing power, even on one laptop.
+  worker1:
+    <<: *hadoop
+    hostname: worker1
+    command: ["worker"]
+    cpus: 1
+    volumes:
+      - ./conf:/conf:ro
+      - worker1-data:/hadoop/dfs/data
+    depends_on: [namenode, resourcemanager]
+
+  worker2:
+    <<: *hadoop
+    hostname: worker2
+    command: ["worker"]
+    cpus: 1
+    volumes:
+      - ./conf:/conf:ro
+      - worker2-data:/hadoop/dfs/data
+    depends_on: [namenode, resourcemanager]
+
+  worker3:
+    <<: *hadoop
+    hostname: worker3
+    command: ["worker"]
+    cpus: 1
+    profiles: ["big"]
+    volumes:
+      - ./conf:/conf:ro
+      - worker3-data:/hadoop/dfs/data
+    depends_on: [namenode, resourcemanager]
+
+  worker4:
+    <<: *hadoop
+    hostname: worker4
+    command: ["worker"]
+    cpus: 1
+    profiles: ["big"]
+    volumes:
+      - ./conf:/conf:ro
+      - worker4-data:/hadoop/dfs/data
+    depends_on: [namenode, resourcemanager]
+
+  client:
+    <<: *hadoop
+    hostname: client
+    command: ["client"]
+    working_dir: /workspace
+    ports: ["4040:4040"]
+    volumes:
+      - ./conf:/conf:ro
+      - ..:/workspace          # the whole Git repository
+    depends_on: [namenode, resourcemanager]
+
+  zookeeper:
+    image: zookeeper:3.8
+    hostname: zookeeper
+    profiles: ["hbase"]
+    restart: unless-stopped
+    environment:
+      ZOO_4LW_COMMANDS_WHITELIST: "ruok,stat"
+
+  hbase-master:
+    <<: *hadoop
+    hostname: hbase-master
+    command: ["hbase-master"]
+    profiles: ["hbase"]
+    ports: ["16010:16010", "9090:9090"]
+    volumes:
+      - ./conf:/conf:ro
+    depends_on: [namenode, zookeeper]
+
+  hbase-regionserver:
+    <<: *hadoop
+    hostname: hbase-regionserver
+    command: ["hbase-regionserver"]
+    profiles: ["hbase"]
+    volumes:
+      - ./conf:/conf:ro
+    depends_on: [hbase-master]
+
+volumes:
+  namenode-data:
+  worker1-data:
+  worker2-data:
+  worker3-data:
+  worker4-data:

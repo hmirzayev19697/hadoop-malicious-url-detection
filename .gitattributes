@@ -1,0 +1,4 @@
+# Keep Linux line endings on Windows. Scripts with Windows (CRLF) endings fail inside the containers.
+* text=auto eol=lf
+*.png binary
+*.parquet binary
