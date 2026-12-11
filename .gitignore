@@ -6,3 +6,4 @@ __pycache__/
 *.parquet
 /downloads/
 .venv/
+.DS_Store
