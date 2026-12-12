@@ -1,0 +1,22 @@
+# Creates (or re-creates) the two risk tables. Run with:   hbase shell -n hbase/create_tables.hbase
+#
+# url_risk     row key = MD5 of the URL (hex). MD5 keys are spread evenly, so the table is
+#              pre-split into 4 regions by the first hex character.
+# domain_risk  row key = reversed host, e.g. com.example.www, so a prefix scan on
+#              "com.example." returns every subdomain of example.com.
+# One column family "d" with 1 version: we only need the latest score.
+
+tables = list
+['url_risk', 'domain_risk'].each do |t|
+  if tables.include?(t)
+    disable t
+    drop t
+  end
+end
+
+create 'url_risk', {NAME => 'd', VERSIONS => 1}, {SPLITS => ['4', '8', 'c']}
+create 'domain_risk', {NAME => 'd', VERSIONS => 1}
+
+describe 'url_risk'
+describe 'domain_risk'
+exit
