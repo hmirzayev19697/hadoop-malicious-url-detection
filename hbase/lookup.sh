@@ -4,10 +4,19 @@
 #
 #   bash hbase/lookup.sh 'http://paypal-verify.xyz/login.php'
 #
-# The URL must be written exactly as it is in the dataset (the row key is its MD5).
+# The URL can be typed with or without http(s):// and www. (it is normalised like data/clean.py).
 set -euo pipefail
 
-URL=$1
+RAW=$1
+# Normalise the URL exactly like data/clean.py (the row key is the MD5 of the clean URL):
+# drop the scheme, lowercase user@host:port, drop "www.", a trailing dot and the
+# default ports 80/443, and drop a path that is only "/".
+REST=$(printf '%s' "$RAW" | sed -E 's#^[[:space:]]+##; s#[[:space:]]+$##; s#^[a-zA-Z][a-zA-Z0-9+.-]*://##')
+AUTH=${REST%%[/?#]*}
+TAIL=${REST:${#AUTH}}
+AUTH=$(printf '%s' "$AUTH" | tr 'A-Z' 'a-z' | sed -E 's#^www\.##; s#\.$##; s#:(80|443)$##')
+[ "$TAIL" = "/" ] && TAIL=""
+URL=$AUTH$TAIL
 KEY=$(printf '%s' "$URL" | md5sum | cut -d' ' -f1)
 
 # host the same way as features/spark_features.py: drop scheme, path, user@ and :port
@@ -21,7 +30,8 @@ fi
 # registered domain (last two parts) -> prefix that matches all its subdomains
 PREFIX=$(printf '%s' "$DKEY" | cut -d. -f1-2).
 
-echo "URL:        $URL"
+echo "URL:        $RAW"
+echo "clean URL:  $URL"
 echo "row key:    $KEY"
 echo "host key:   $DKEY"
 echo

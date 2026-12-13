@@ -16,12 +16,18 @@ spark-submit hbase/score_urls.py --features "$FEATURES" --out $TMP
 # 2. create the tables (drops old ones)
 hbase shell -n hbase/create_tables.hbase
 
-# 3. load the TSV files with ImportTsv (a MapReduce job that ships with HBase)
-hbase org.apache.hadoop.hbase.mapreduce.ImportTsv \
+# 3. load the TSV files with ImportTsv (a MapReduce job that ships with HBase).
+#    Submitted with the cluster's own "hadoop jar": "hbase <class>" uses HBase's newer Hadoop
+#    client, whose jobs fail on our Hadoop 3.3.6 YARN ("ADD_OPENS: No such file or directory"),
+#    and it does not see the Hadoop config, so /tmp/hbase would be read from the local disk.
+export HADOOP_CLASSPATH=$(hbase mapredcp 2>/dev/null):$HBASE_CONF_DIR
+JAR=$(ls "$HBASE_HOME"/lib/hbase-mapreduce-*.jar | grep -v tests | head -1)
+
+hadoop jar "$JAR" importtsv \
   -Dimporttsv.columns=HBASE_ROW_KEY,d:url,d:score,d:label,d:model \
   url_risk $TMP/url_risk
 
-hbase org.apache.hadoop.hbase.mapreduce.ImportTsv \
+hadoop jar "$JAR" importtsv \
   -Dimporttsv.columns=HBASE_ROW_KEY,d:max_score,d:avg_score,d:num_urls,d:num_malicious,d:label,d:model \
   domain_risk $TMP/domain_risk
 
