@@ -8,10 +8,11 @@ set -euo pipefail
 cd /workspace
 
 FEATURES=${1:-/data/features}
+SAMPLE=${2:-1.0}   # e.g. 0.1 = score only 10% of the URLs
 TMP=/tmp/hbase
 
 # 1. score every URL and write the rows as TSV in HDFS
-spark-submit hbase/score_urls.py --features "$FEATURES" --out $TMP
+spark-submit hbase/score_urls.py --features "$FEATURES" --sample "$SAMPLE" --out $TMP
 
 # 2. create the tables (drops old ones)
 hbase shell -n hbase/create_tables.hbase

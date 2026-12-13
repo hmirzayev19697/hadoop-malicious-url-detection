@@ -27,6 +27,7 @@ def main():
     parser.add_argument("--features", default="/data/features")
     parser.add_argument("--model-dir", default="/models")
     parser.add_argument("--out", default="/tmp/hbase")
+    parser.add_argument("--sample", type=float, default=1.0, help="score only this fraction of the URLs")
     args = parser.parse_args()
 
     spark = SparkSession.builder.appName("score_urls").getOrCreate()
@@ -37,6 +38,8 @@ def main():
     print(f"[score_urls] model version: {version}")
 
     df = spark.read.parquet(args.features)
+    if args.sample < 1.0:
+        df = df.sample(fraction=args.sample, seed=42)
     # a tab or newline would break the TSV format (same rule as mapreduce/export_tsv.py)
     df = df.filter(~F.col("url").rlike("[\t\r\n]"))
 

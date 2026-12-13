@@ -42,6 +42,10 @@ from pyspark.sql import functions as F
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from features.spark_features import FEATURE_COLUMNS  # noqa: E402
 
+# is_https is always 0 on the clean data (URLs have no scheme, see README), so it is left out
+EXCLUDED = {"is_https"}
+MODEL_FEATURES = [c for c in FEATURE_COLUMNS if c not in EXCLUDED]
+
 TOP_TLDS = 50          # TLDs outside the 50 most common ones become "other"
 SEED = 42
 
@@ -72,7 +76,7 @@ def load_data(spark, path, sample):
     df = df.withColumn("domain", domain_col())
     # bucket 0..99 from a hash of the domain: < 80 -> train, otherwise test
     df = df.withColumn("bucket", F.pmod(F.xxhash64("domain"), F.lit(100)))
-    return df.select("domain", "bucket", "tld", *FEATURE_COLUMNS, F.col("label").cast("double"))
+    return df.select("domain", "bucket", "tld", *MODEL_FEATURES, F.col("label").cast("double"))
 
 
 def add_class_weights(train, test):
@@ -114,7 +118,7 @@ def make_pipeline(top_tlds, clf):
         f"SELECT *, CASE WHEN tld IN ({tld_list}) THEN tld ELSE 'other' END AS tld_group FROM __THIS__"))
     indexer = StringIndexer(inputCol="tld_group", outputCol="tld_index", handleInvalid="keep")
     encoder = OneHotEncoder(inputCols=["tld_index"], outputCols=["tld_vec"], handleInvalid="keep")
-    assembler = VectorAssembler(inputCols=FEATURE_COLUMNS + ["tld_vec"], outputCol="features")
+    assembler = VectorAssembler(inputCols=MODEL_FEATURES + ["tld_vec"], outputCol="features")
     return Pipeline(stages=[group_tld, indexer, encoder, assembler, clf])
 
 
