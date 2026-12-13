@@ -1,3 +1,3 @@
 label,urls,mean_length,median_length,p90_length,pct_ip_host,pct_domain_in_tranco_1m,pct_https_original,pct_no_scheme_original,distinct_hosts
 0,11659518,55.9,47,94,0.0,4.22,93.13,0.0,1922415
-1,972277,62.8,42,116,7.32,28.94,58.29,6.09,526848
+1,972277,62.8,42,116,7.32,28.94,58.72,6.09,526848

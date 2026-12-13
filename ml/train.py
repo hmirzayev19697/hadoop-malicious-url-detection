@@ -52,11 +52,11 @@ SEED = 42
 # small hyperparameter grids, tried on a sample of the training data
 GRIDS = {
     "lr": [{"regParam": r} for r in (0.0, 0.001, 0.01)],
-    "rf": [{"numTrees": n, "maxDepth": d} for n in (50, 100) for d in (8, 12)],
-    "gbt": [{"maxIter": i, "maxDepth": d} for i in (30, 60) for d in (4, 6)],
+    "rf": [{"numTrees": n, "maxDepth": d} for n in (30, 50) for d in (8, 10)],
+    "gbt": [{"maxIter": i, "maxDepth": d} for i in (30, 50) for d in (4, 5)],
 }
-DEFAULTS = {"lr": {"regParam": 0.001}, "rf": {"numTrees": 100, "maxDepth": 12},
-            "gbt": {"maxIter": 60, "maxDepth": 6}}
+DEFAULTS = {"lr": {"regParam": 0.001}, "rf": {"numTrees": 50, "maxDepth": 10},
+            "gbt": {"maxIter": 50, "maxDepth": 5}}
 NAMES = {"lr": "Logistic Regression", "rf": "Random Forest", "gbt": "Gradient-Boosted Trees"}
 
 
@@ -290,10 +290,10 @@ def main():
     write_csv(files[1], ["model", "balance", "tn", "fp", "fn", "tp"], cm_rows)
     write_csv(files[2], ["model", "balance", "kind", "feature", "value"], imp_rows)
     write_csv(files[3], ["model", "balance", "bucket", "label", "count"], hist_rows)
-    copy_to_hdfs(files, args.hdfs_results)
-
     print(f"\n[train] done in {time.time() - start_all:.1f}s, results in {r}/")
     spark.stop()
+    # copy only after spark.stop(): a second JVM (hdfs) next to the driver can run out of memory
+    copy_to_hdfs(files, args.hdfs_results)
 
 
 if __name__ == "__main__":

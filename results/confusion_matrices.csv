@@ -1,0 +1,7 @@
+model,balance,tn,fp,fn,tp
+lr,none,64249,1640,2795,3109
+lr,weighted,55762,10127,1038,4866
+rf,none,65658,231,3048,2856
+rf,weighted,57556,8333,766,5138
+gbt,none,64765,1124,2258,3646
+gbt,weighted,57003,8886,734,5170
