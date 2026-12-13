@@ -1,7 +1,0 @@
-model,balance,params,train_seconds,precision,recall,f1,accuracy,false_positive_rate,roc_auc,pr_auc
-lr,none,"{""regParam"": 0.001}",9.5,0.8323,0.4809,0.6096,0.7963,0.0479,0.8185,0.758
-lr,weighted,"{""regParam"": 0.001}",3.8,0.6803,0.6431,0.6612,0.782,0.1493,0.8258,0.7595
-rf,none,"{""numTrees"": 100, ""maxDepth"": 12}",19.7,0.8487,0.651,0.7368,0.8462,0.0573,0.913,0.8621
-rf,weighted,"{""numTrees"": 100, ""maxDepth"": 12}",19.8,0.725,0.7833,0.7531,0.8301,0.1468,0.9186,0.8689
-gbt,none,"{""maxIter"": 60, ""maxDepth"": 6}",27.1,0.8281,0.7822,0.8045,0.8742,0.0802,0.9323,0.8934
-gbt,weighted,"{""maxIter"": 60, ""maxDepth"": 6}",22.3,0.7628,0.8618,0.8093,0.8657,0.1324,0.9354,0.8951
