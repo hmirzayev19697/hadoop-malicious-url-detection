@@ -124,6 +124,73 @@ hbase shell
 
 Labels: `0` = benign, `1` = malicious.
 
+## Data
+
+### Getting the data (teammates)
+
+Everyone uses the same snapshot of the raw data (taken on 2026-12-13). The phishing feeds change
+every day, so downloading them again gives different data. Download
+`malicious-url-data-2026-12-13.zip` (251 MB) from the group's Google Drive (link: ask Ayla), then
+run these from the repository root:
+
+```bash
+unzip malicious-url-data-2026-12-13.zip           # creates downloads/ (about 1 GB)
+shasum -a 256 -c downloads/SHA256SUMS              # optional: every line should say OK
+cd infra && docker compose exec client bash
+bash data/upload_raw.sh                            # downloads/ -> /data/raw in HDFS
+spark-submit data/clean.py                         # -> /data/clean and /data/samples (about 10 min)
+```
+
+Google Drive warns that it "can't scan this file for viruses". That is normal for large files.
+The archive contains only text, but the malicious lists are live phishing and malware links:
+never open them in a browser, and do not share the archive publicly.
+
+### Rebuilding the data from scratch
+
+Only needed for a new snapshot. It takes about 2 hours, and Kaggle and URLhaus must be downloaded by hand:
+
+```bash
+bash data/download_sources.sh        # on your laptop: lists and Common Crawl sample -> downloads/
+bash data/upload_raw.sh              # in the client container: downloads/ -> /data/raw
+spark-submit data/clean.py           # /data/raw -> /data/clean, /data/samples, results/data_*.csv
+```
+
+| Source | Class | URLs after cleaning |
+|---|---|---|
+| Common Crawl CC-MAIN-2026-47 (120 of 300 index files, at most 20 URLs per domain) | benign | 11,659,518 |
+| Phishing.Database (active links) | malicious | 702,475 |
+| URLhaus | malicious | 57,544 |
+| Kaggle malicious URLs (phishing, malware, defacement) | malicious | 190,383 |
+| PhishTank (online, verified) | malicious | 21,591 |
+| OpenPhish | malicious | 284 |
+| Tranco top 1M | not a training source: used to protect shared platforms during cleaning, and for statistics | |
+
+In total, 12,631,795 URLs: 92.3% benign, 7.7% malicious. The samples in `/data/samples/{10,25,50}`
+are stratified by label. `/data/samples/small` has about 50,000 rows for quick tests.
+
+`/data/clean` schema: `url` (string), `label` (int), `source` (string), `scheme` (string).
+
+**Important for features and models:**
+- `url` is stored **without the scheme and without a leading `www.`**, e.g. `example.com/login?a=1`.
+  Kaggle URLs often have no scheme, and the other sources almost always have one, so a
+  scheme-based feature would learn which source a URL came from instead of whether it is
+  malicious. For that reason `is_https` is always 0 on this data and should be left out of
+  the model. Do not use the `scheme` column as a feature either: it is kept for statistics only.
+- Kaggle's benign URLs are not used by default (`--keep-kaggle-benign` adds them back).
+  6.5% of them contain phishing words, against 1.2% for Common Crawl, so some are mislabelled.
+- A URL that was labelled both benign and malicious is kept as malicious (25 cases).
+- Benign URLs on a host that also serves a known malicious URL are removed, unless the domain is
+  in the Tranco top 10k (shared platforms such as GitHub).
+- Obvious label noise is removed: malicious entries that are a whole popular site
+  (such as `amazon.com`), and Kaggle "malicious" URLs on the Tranco top 1000. Kaggle marks, for example,
+  3,190 `tools.ietf.org` RFC pages as malicious.
+- At most 100 URLs per host are kept (`--max-per-host`). Before this cap, `raw.githubusercontent.com` alone had
+  153k malicious URLs, while no benign host has more than 20. Without the cap, the model learns
+  "GitHub = malicious", and the domain-based train/test split becomes uneven.
+- Known limitation: 7.3% of malicious hosts are IP addresses, against 0% of benign ones, because Common
+  Crawl hardly crawls IP-address URLs. `is_ip` is still a real signal, but the data overstates it.
+- Never open URLs from this dataset in a browser: the malicious ones are live phishing and malware links.
+
 ## Cluster configuration
 
 Each worker is limited to 1 CPU core and offers 1664 MB of memory to YARN, which fits

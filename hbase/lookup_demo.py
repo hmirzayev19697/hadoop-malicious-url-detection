@@ -13,10 +13,22 @@ Setup (once):
 """
 import argparse
 import hashlib
+import re
 import statistics
 import time
 
 import happybase
+
+
+def clean_url(url):
+    """Normalises a URL exactly like data/clean.py, so its MD5 matches the row key:
+    no scheme, lowercase user@host:port without "www.", a trailing dot or the default
+    ports 80/443, and no path that is only "/"."""
+    rest = re.sub(r"^[a-zA-Z][a-zA-Z0-9+.\-]*://", "", url.strip())
+    auth = re.match(r"^[^/?#]*", rest).group(0)
+    tail = rest[len(auth):]
+    auth = re.sub(r":(80|443)$", "", re.sub(r"\.$", "", re.sub(r"^www\.", "", auth.lower())))
+    return auth + ("" if tail == "/" else tail)
 
 
 def show(table, key):
@@ -39,7 +51,7 @@ def main():
     urls = conn.table("url_risk")
 
     for url in args.urls:
-        key = hashlib.md5(url.encode("utf-8")).hexdigest().encode()
+        key = hashlib.md5(clean_url(url).encode("utf-8")).hexdigest().encode()
         ms, values = show(urls, key)
         print(f"{url}\n   {values or 'not found'}   ({ms:.2f} ms)")
 
