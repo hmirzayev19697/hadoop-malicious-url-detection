@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Looks up the risk score of one URL and of its host in HBase (demo for the presentation).
+# Looks up the risk score of one URL and of its host in HBase.
 # The HBase shell prints "Took X seconds" after every command: that is the lookup time.
 #
 #   bash hbase/lookup.sh 'http://paypal-verify.xyz/login.php'

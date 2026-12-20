@@ -45,7 +45,7 @@ DRY = False
 
 def stage_commands(stage, size, work):
     """The real team jobs, with outputs redirected to the scratch folder `work`."""
-    if stage == "clean":      # Ayla: always the full raw data (it does not take a sample)
+    if stage == "clean":      # always the full raw data (it does not take a sample)
         return ["data/clean.py", "--output", f"{work}/clean", "--samples", f"{work}/samples",
                 "--results", f"/tmp/exp_local/{os.path.basename(work)}", "--hdfs-results", f"{work}/results"]
     if stage == "features":   # Basam
@@ -84,7 +84,20 @@ def record(**row):
         w.writerow(row)
 
 
-def run_pipeline(experiment, stages, size, workers, repeat):
+def next_repeat(experiment, size, workers):
+    """1 + the highest repeat number already saved for this setting, so that a later session
+    adds new repeats instead of using the number of an old run again."""
+    if not os.path.exists(CSV_PATH):
+        return 1
+    with open(CSV_PATH, newline="") as f:
+        used = [int(r["repeat"]) for r in csv.DictReader(f)
+                if r["experiment"] == experiment and int(r["workers"]) == workers
+                and (r["stage"] == "clean" or int(r["size_pct"]) == size)]
+    return max(used, default=0) + 1
+
+
+def run_pipeline(experiment, stages, size, workers):
+    repeat = next_repeat(experiment, size, workers)
     work = f"/tmp/experiments/{experiment}_p{size}_w{workers}_r{repeat}"
     hdfs_rm(work)
     for stage in stages:
@@ -116,14 +129,14 @@ def main():
     DRY = a.dry_run
 
     if a.experiment == "sizes":
-        for r in range(1, a.repeats + 1):
+        for _ in range(a.repeats):
             for s in a.sizes or sorted(DATA):
-                run_pipeline("sizes", ["features", "train"], s, 4, r)
+                run_pipeline("sizes", ["features", "train"], s, 4)
     else:
         stages = a.stages or ["clean", "features", "train"]
-        for r in range(1, a.repeats + 1):
+        for _ in range(a.repeats):
             for w in a.workers or WORKERS:
-                run_pipeline("workers", stages, a.size, w, r)
+                run_pipeline("workers", stages, a.size, w)
 
     if not DRY:
         run(["hdfs", "dfs", "-mkdir", "-p", "/results/scalability"])

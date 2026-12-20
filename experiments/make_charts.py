@@ -1,4 +1,5 @@
-"""Turns experiments/results/timings.csv into tables and charts for the report.
+"""Turns experiments/results/timings.csv (scalability) and
+results/spark_vs_mr_fair_times.csv (Spark vs MapReduce) into tables and charts for the report.
 
   python3 experiments/make_charts.py
 
@@ -18,6 +19,7 @@ import pandas as pd  # noqa: E402
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "results")
 CSV = os.path.join(OUT, "timings.csv")
+COMPARE_CSV = os.path.join(HERE, "..", "results", "spark_vs_mr_fair_times.csv")
 
 # Fixed colour per stage (colour follows the stage in every chart).
 COLORS = {"clean": "#257de0", "features": "#f47230", "train": "#00b894", "total": "#191919",
@@ -41,6 +43,15 @@ def load():
     if len(failed):
         print(f"Note: ignoring {len(failed)} failed runs")
     return df[df.status == "ok"]
+
+
+def load_compare():
+    """Spark vs MapReduce times, written by features/time_spark_vs_mr_fair.sh."""
+    if not os.path.exists(COMPARE_CSV):
+        return pd.DataFrame(columns=["size_pct", "framework", "seconds"])
+    d = pd.read_csv(COMPARE_CSV)
+    d["size_pct"] = d.data_size.astype(str).str.rstrip("%").astype(int)
+    return d
 
 
 def add_total(df, keys):
@@ -127,8 +138,7 @@ def chart_workers(df):
         print("wrote", name)
 
 
-def chart_compare(df):
-    d = df[df.experiment == "compare"]
+def chart_compare(d):
     if d.empty:
         return
     s = summarise(d, ["framework", "size_pct"])
@@ -146,13 +156,14 @@ def chart_compare(df):
     ax.set_xlabel("Data size (% of full dataset)")
     ax.set_ylabel("Run time (seconds)")
     ax.set_title("Same features in Spark vs MapReduce", loc="left", fontsize=11, color=INK)
-    ax.legend(loc="upper left")
+    ax.set_ylim(top=ax.get_ylim()[1] * 1.25)   # room for the legend
+    ax.legend(loc="upper left", ncol=2)
     fig.tight_layout()
     fig.savefig(os.path.join(OUT, "spark_vs_mapreduce.png"))
     print("wrote spark_vs_mapreduce.png")
 
 
-def report_numbers(df):
+def report_numbers(df, compare):
     """Writes the handful of numbers the report needs."""
     lines = ["# Key numbers for the report", ""]
     d = df[df.experiment == "sizes"]
@@ -162,7 +173,7 @@ def report_numbers(df):
         if len(t) >= 2:
             lo, hi = t.index.min(), t.index.max()
             lines += [f"- Features + training (4 workers): {t[lo]:.0f} s at {lo}% of the data, "
-                      f"{t[hi]:.0f} s at {hi}%. {hi // lo}x the data took {t[hi] / t[lo]:.1f}x the time."]
+                      f"{t[hi]:.0f} s at {hi}%. {hi / lo:g}x the data took {t[hi] / t[lo]:.1f}x the time."]
         for stage in STAGE_ORDER:
             g = s[s.stage == stage].set_index("size_pct").mean_s
             if len(g):
@@ -179,16 +190,18 @@ def report_numbers(df):
                 sp = base[stage] / g.mean_s.iloc[0]
                 lines += [f"  - {stage}: {base[stage]:.0f} s -> {g.mean_s.iloc[0]:.0f} s, speed-up {sp:.2f}x "
                           f"(efficiency {sp / top * s.workers.min():.0%})"]
-    d = df[df.experiment == "compare"]
+    d = compare
     if not d.empty:
         s = summarise(d, ["framework", "size_pct"]).pivot(index="size_pct", columns="framework", values="mean_s")
-        lines += ["", "- Same 11 features, Spark vs MapReduce:"]
+        lines += ["", "- Same 14 features, Spark vs MapReduce:"]
         for size, r in s.iterrows():
             if "spark" in r and "mapreduce" in r:
+                fast, slow = sorted(["spark", "mapreduce"], key=lambda f: r[f])
+                name = {"spark": "Spark", "mapreduce": "MapReduce"}[fast]
                 lines += [f"  - {size}%: Spark {r['spark']:.0f} s, MapReduce {r['mapreduce']:.0f} s "
-                          f"(MapReduce {r['mapreduce'] / r['spark']:.1f}x slower)"]
+                          f"({name} {r[slow] / r[fast]:.2f}x faster)"]
     runs = len(df)
-    lines += ["", f"Based on {runs} successful timed runs; each number is the average of its repeats."]
+    lines += ["", f"Based on {runs} successful scalability runs and {len(compare)} Spark vs MapReduce runs; each number is the average of its repeats."]
     with open(os.path.join(OUT, "report_numbers.md"), "w") as f:
         f.write("\n".join(lines) + "\n")
     print("wrote report_numbers.md")
@@ -198,6 +211,7 @@ if __name__ == "__main__":
     data = load()
     chart_sizes(data)
     chart_workers(data)
-    chart_compare(data)
-    report_numbers(data)
+    compare = load_compare()
+    chart_compare(compare)
+    report_numbers(data, compare)
     print("Tables and charts are in", OUT)

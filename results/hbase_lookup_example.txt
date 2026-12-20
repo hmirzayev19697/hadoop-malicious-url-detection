@@ -1,0 +1,94 @@
+URL:        pub-5712cface28040c48f34ee3d3ee532c6.r2.dev/index.html
+clean URL:  pub-5712cface28040c48f34ee3d3ee532c6.r2.dev/index.html
+row key:    a9999a17427103040fd493afc6623dd5
+host key:   dev.r2.pub-5712cface28040c48f34ee3d3ee532c6
+
+hbase:001:0> puts "--- url_risk ---"
+--- url_risk ---
+hbase:002:0> get 'url_risk', 'a9999a17427103040fd493afc6623dd5'
+COLUMN  CELL
+ d:label timestamp=2026-12-20T16:09:14.122, value=1
+ d:model timestamp=2026-12-20T16:09:14.122, value=gbt_none_20261220
+ d:score timestamp=2026-12-20T16:09:14.122, value=0.972000
+ d:url timestamp=2026-12-20T16:09:14.122, value=pub-5712cface28040c48f34ee3d3ee532c6.r2.dev/index.html
+1 row(s)
+Took 0.4590 seconds
+hbase:003:0> puts "--- domain_risk (this host) ---"
+--- domain_risk (this host) ---
+hbase:004:0> get 'domain_risk', 'dev.r2.pub-5712cface28040c48f34ee3d3ee532c6'
+COLUMN  CELL
+ d:avg_score timestamp=2026-12-20T16:10:02.556, value=0.972000
+ d:label timestamp=2026-12-20T16:10:02.556, value=1
+ d:max_score timestamp=2026-12-20T16:10:02.556, value=0.972000
+ d:model timestamp=2026-12-20T16:10:02.556, value=gbt_none_20261220
+ d:num_malicious timestamp=2026-12-20T16:10:02.556, value=1
+ d:num_urls timestamp=2026-12-20T16:10:02.556, value=1
+1 row(s)
+Took 0.0208 seconds
+hbase:005:0> puts "--- domain_risk (all hosts under dev.r2.) ---"
+--- domain_risk (all hosts under dev.r2.) ---
+hbase:006:0> scan 'domain_risk', {ROWPREFIXFILTER => 'dev.r2.', LIMIT => 10}
+ROW  COLUMN+CELL
+ dev.r2.pub-0005ef635f8a4c1ab92bb1174e7871f8 column=d:avg_score, timestamp=2026-12-20T16:10:02.556, value=0.935667
+ dev.r2.pub-0005ef635f8a4c1ab92bb1174e7871f8 column=d:label, timestamp=2026-12-20T16:10:02.556, value=1
+ dev.r2.pub-0005ef635f8a4c1ab92bb1174e7871f8 column=d:max_score, timestamp=2026-12-20T16:10:02.556, value=0.935667
+ dev.r2.pub-0005ef635f8a4c1ab92bb1174e7871f8 column=d:model, timestamp=2026-12-20T16:10:02.556, value=gbt_none_20261220
+ dev.r2.pub-0005ef635f8a4c1ab92bb1174e7871f8 column=d:num_malicious, timestamp=2026-12-20T16:10:02.556, value=1
+ dev.r2.pub-0005ef635f8a4c1ab92bb1174e7871f8 column=d:num_urls, timestamp=2026-12-20T16:10:02.556, value=1
+ dev.r2.pub-008c560686bd44e3904523af46e9d22b column=d:avg_score, timestamp=2026-12-20T16:10:02.556, value=0.960904
+ dev.r2.pub-008c560686bd44e3904523af46e9d22b column=d:label, timestamp=2026-12-20T16:10:02.556, value=1
+ dev.r2.pub-008c560686bd44e3904523af46e9d22b column=d:max_score, timestamp=2026-12-20T16:10:02.556, value=0.960904
+ dev.r2.pub-008c560686bd44e3904523af46e9d22b column=d:model, timestamp=2026-12-20T16:10:02.556, value=gbt_none_20261220
+ dev.r2.pub-008c560686bd44e3904523af46e9d22b column=d:num_malicious, timestamp=2026-12-20T16:10:02.556, value=1
+ dev.r2.pub-008c560686bd44e3904523af46e9d22b column=d:num_urls, timestamp=2026-12-20T16:10:02.556, value=1
+ dev.r2.pub-03263fcf19fc4520ae33bf72c8aca2bb column=d:avg_score, timestamp=2026-12-20T16:10:02.556, value=0.972000
+ dev.r2.pub-03263fcf19fc4520ae33bf72c8aca2bb column=d:label, timestamp=2026-12-20T16:10:02.556, value=1
+ dev.r2.pub-03263fcf19fc4520ae33bf72c8aca2bb column=d:max_score, timestamp=2026-12-20T16:10:02.556, value=0.972000
+ dev.r2.pub-03263fcf19fc4520ae33bf72c8aca2bb column=d:model, timestamp=2026-12-20T16:10:02.556, value=gbt_none_20261220
+ dev.r2.pub-03263fcf19fc4520ae33bf72c8aca2bb column=d:num_malicious, timestamp=2026-12-20T16:10:02.556, value=1
+ dev.r2.pub-03263fcf19fc4520ae33bf72c8aca2bb column=d:num_urls, timestamp=2026-12-20T16:10:02.556, value=1
+ dev.r2.pub-049a67ec10bd4bb19484d969ee9e7535 column=d:avg_score, timestamp=2026-12-20T16:10:02.556, value=0.961842
+ dev.r2.pub-049a67ec10bd4bb19484d969ee9e7535 column=d:label, timestamp=2026-12-20T16:10:02.556, value=1
+ dev.r2.pub-049a67ec10bd4bb19484d969ee9e7535 column=d:max_score, timestamp=2026-12-20T16:10:02.556, value=0.961842
+ dev.r2.pub-049a67ec10bd4bb19484d969ee9e7535 column=d:model, timestamp=2026-12-20T16:10:02.556, value=gbt_none_20261220
+ dev.r2.pub-049a67ec10bd4bb19484d969ee9e7535 column=d:num_malicious, timestamp=2026-12-20T16:10:02.556, value=1
+ dev.r2.pub-049a67ec10bd4bb19484d969ee9e7535 column=d:num_urls, timestamp=2026-12-20T16:10:02.556, value=1
+ dev.r2.pub-0754a40f9d0c4413bb1771092d78dce6 column=d:avg_score, timestamp=2026-12-20T16:10:02.556, value=0.972000
+ dev.r2.pub-0754a40f9d0c4413bb1771092d78dce6 column=d:label, timestamp=2026-12-20T16:10:02.556, value=1
+ dev.r2.pub-0754a40f9d0c4413bb1771092d78dce6 column=d:max_score, timestamp=2026-12-20T16:10:02.556, value=0.972000
+ dev.r2.pub-0754a40f9d0c4413bb1771092d78dce6 column=d:model, timestamp=2026-12-20T16:10:02.556, value=gbt_none_20261220
+ dev.r2.pub-0754a40f9d0c4413bb1771092d78dce6 column=d:num_malicious, timestamp=2026-12-20T16:10:02.556, value=1
+ dev.r2.pub-0754a40f9d0c4413bb1771092d78dce6 column=d:num_urls, timestamp=2026-12-20T16:10:02.556, value=1
+ dev.r2.pub-08eddec3e4fe4a24aca67c81f432f70b column=d:avg_score, timestamp=2026-12-20T16:10:02.556, value=0.972000
+ dev.r2.pub-08eddec3e4fe4a24aca67c81f432f70b column=d:label, timestamp=2026-12-20T16:10:02.556, value=1
+ dev.r2.pub-08eddec3e4fe4a24aca67c81f432f70b column=d:max_score, timestamp=2026-12-20T16:10:02.556, value=0.972000
+ dev.r2.pub-08eddec3e4fe4a24aca67c81f432f70b column=d:model, timestamp=2026-12-20T16:10:02.556, value=gbt_none_20261220
+ dev.r2.pub-08eddec3e4fe4a24aca67c81f432f70b column=d:num_malicious, timestamp=2026-12-20T16:10:02.556, value=1
+ dev.r2.pub-08eddec3e4fe4a24aca67c81f432f70b column=d:num_urls, timestamp=2026-12-20T16:10:02.556, value=1
+ dev.r2.pub-0a0cdacc0abc4db5a80b277d69751847 column=d:avg_score, timestamp=2026-12-20T16:10:02.556, value=0.972000
+ dev.r2.pub-0a0cdacc0abc4db5a80b277d69751847 column=d:label, timestamp=2026-12-20T16:10:02.556, value=1
+ dev.r2.pub-0a0cdacc0abc4db5a80b277d69751847 column=d:max_score, timestamp=2026-12-20T16:10:02.556, value=0.972000
+ dev.r2.pub-0a0cdacc0abc4db5a80b277d69751847 column=d:model, timestamp=2026-12-20T16:10:02.556, value=gbt_none_20261220
+ dev.r2.pub-0a0cdacc0abc4db5a80b277d69751847 column=d:num_malicious, timestamp=2026-12-20T16:10:02.556, value=1
+ dev.r2.pub-0a0cdacc0abc4db5a80b277d69751847 column=d:num_urls, timestamp=2026-12-20T16:10:02.556, value=1
+ dev.r2.pub-0e966d887dec476c9a11fa9462e06d46 column=d:avg_score, timestamp=2026-12-20T16:10:02.556, value=0.972000
+ dev.r2.pub-0e966d887dec476c9a11fa9462e06d46 column=d:label, timestamp=2026-12-20T16:10:02.556, value=1
+ dev.r2.pub-0e966d887dec476c9a11fa9462e06d46 column=d:max_score, timestamp=2026-12-20T16:10:02.556, value=0.972000
+ dev.r2.pub-0e966d887dec476c9a11fa9462e06d46 column=d:model, timestamp=2026-12-20T16:10:02.556, value=gbt_none_20261220
+ dev.r2.pub-0e966d887dec476c9a11fa9462e06d46 column=d:num_malicious, timestamp=2026-12-20T16:10:02.556, value=1
+ dev.r2.pub-0e966d887dec476c9a11fa9462e06d46 column=d:num_urls, timestamp=2026-12-20T16:10:02.556, value=1
+ dev.r2.pub-11d7f3ad2d084192a6e830deec4b3194 column=d:avg_score, timestamp=2026-12-20T16:10:02.556, value=0.987886
+ dev.r2.pub-11d7f3ad2d084192a6e830deec4b3194 column=d:label, timestamp=2026-12-20T16:10:02.556, value=1
+ dev.r2.pub-11d7f3ad2d084192a6e830deec4b3194 column=d:max_score, timestamp=2026-12-20T16:10:02.556, value=0.987886
+ dev.r2.pub-11d7f3ad2d084192a6e830deec4b3194 column=d:model, timestamp=2026-12-20T16:10:02.556, value=gbt_none_20261220
+ dev.r2.pub-11d7f3ad2d084192a6e830deec4b3194 column=d:num_malicious, timestamp=2026-12-20T16:10:02.556, value=1
+ dev.r2.pub-11d7f3ad2d084192a6e830deec4b3194 column=d:num_urls, timestamp=2026-12-20T16:10:02.556, value=1
+ dev.r2.pub-1a64d98b971f411b94759f30a391ed7a column=d:avg_score, timestamp=2026-12-20T16:10:02.556, value=0.972000
+ dev.r2.pub-1a64d98b971f411b94759f30a391ed7a column=d:label, timestamp=2026-12-20T16:10:02.556, value=1
+ dev.r2.pub-1a64d98b971f411b94759f30a391ed7a column=d:max_score, timestamp=2026-12-20T16:10:02.556, value=0.972000
+ dev.r2.pub-1a64d98b971f411b94759f30a391ed7a column=d:model, timestamp=2026-12-20T16:10:02.556, value=gbt_none_20261220
+ dev.r2.pub-1a64d98b971f411b94759f30a391ed7a column=d:num_malicious, timestamp=2026-12-20T16:10:02.556, value=1
+ dev.r2.pub-1a64d98b971f411b94759f30a391ed7a column=d:num_urls, timestamp=2026-12-20T16:10:02.556, value=1
+10 row(s)
+Took 0.1046 seconds
+hbase:007:0> 

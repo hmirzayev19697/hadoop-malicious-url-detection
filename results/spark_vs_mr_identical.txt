@@ -1,0 +1,3 @@
+Data: 10% (/data/samples/10), 14 features
+Rows: Spark 1263654, MapReduce 1263654
+RESULT: Spark and MapReduce outputs are identical

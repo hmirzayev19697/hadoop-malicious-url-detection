@@ -1,7 +1,6 @@
-"""Smallest useful PySpark job, and a template for the team's real jobs.
+"""Smallest useful PySpark job. The smoke test uses it to check Spark on YARN.
 
-Every job in this project should take its input and output paths as arguments,
-so the scalability experiments can run it on different data sizes:
+It takes its input and output paths as arguments, like the other jobs in this project:
 
     spark-submit infra/examples/hello_spark.py --output /tmp/smoke/hello
     spark-submit infra/examples/hello_spark.py --input /data/clean --output /tmp/out

@@ -6,7 +6,7 @@ the lexical features plus the label, as Parquet.
     spark-submit features/spark_features.py --input /data/clean --output /data/features
 
 Only built-in Spark SQL functions are used (no Python UDFs) because UDFs are
-much slower on big data. The column names are listed in features/README.md.
+much slower on big data. The column names are listed in FEATURE_COLUMNS below.
 """
 import argparse
 import time

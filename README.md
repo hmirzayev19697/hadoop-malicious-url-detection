@@ -13,7 +13,7 @@ clean the data and extract lexical features (length, character counts, IP-based 
 suspicious keywords and similar). Part of the feature extraction is also implemented in
 MapReduce to compare the two frameworks. Classification models are trained and compared
 with Spark MLlib, and the final risk scores are stored in HBase for fast lookup. The
-pipeline is evaluated for scalability on growing data sizes and on 1 to 4 worker nodes.
+pipeline is evaluated for scalability on growing data sizes and on 1, 2 and 4 worker nodes.
 
 ## Architecture
 
@@ -52,6 +52,8 @@ features/              Spark feature extraction
 mapreduce/             MapReduce (Hadoop Streaming) feature extraction
 ml/                    Model training and evaluation
 hbase/                 Scoring and HBase lookup
+experiments/           Scalability experiments
+results/               Metrics, timings and charts
 ```
 
 ## Getting started
@@ -87,29 +89,36 @@ the running Spark job at http://localhost:4040, HBase at http://localhost:16010.
 | `docker compose up -d` | Core services and 2 workers |
 | `docker compose --profile big up -d` | Core services and 4 workers (scalability experiments) |
 | `docker compose --profile hbase up -d` | Core services, 2 workers and HBase |
+| `docker compose --profile big --profile hbase up -d` | Core services, 4 workers and HBase (needs the most memory) |
 | `docker compose stop` | Stop all services, keep HDFS data |
 | `docker compose down -v` | Remove all services and HDFS data |
 
 ## Usage
 
-All commands run inside the client container, where `/workspace` is this repository.
+The raw files go into `downloads/` in the repository root (see [Data](#data)). All commands run inside
+the client container, where `/workspace` is this repository. The commands below
+expect 4 workers and HBase, so start the cluster with both the `big` and `hbase` profiles.
 
 ```bash
-# HDFS
-hdfs dfs -put downloads/urls.csv /data/raw/
-hdfs dfs -ls /data
+# Data: upload to HDFS and clean
+bash data/upload_raw.sh
+spark-submit data/clean.py
 
-# Spark job on YARN
-spark-submit features/spark_features.py --input /data/clean --output /data/features
-spark-submit --num-executors 4 ...          # one executor per worker
+# Features with Spark (one executor per worker)
+spark-submit --num-executors 4 features/spark_features.py --input /data/clean --output /data/features
 
-# MapReduce with Python (Hadoop Streaming)
-hadoop jar $HADOOP_STREAMING_JAR -files mapreduce/mapper.py \
-  -mapper "python3 mapper.py" -input /data/clean_tsv -output /tmp/mr_out
+# Training and evaluation on a 3% sample
+spark-submit --num-executors 4 ml/train.py --input /data/features --sample 0.03 --tune-fraction 0
 
-# HBase
-hbase shell
+# Score 1% of the URLs, load them into HBase and time the lookups
+bash hbase/save_proof.sh 0.01
+bash hbase/lookup.sh 'example.com/login'
+
+# Spark vs MapReduce on the 10% sample, 2 runs
+bash features/time_spark_vs_mr_fair.sh /data/samples/10 10% 2
 ```
+
+The scalability experiments are described in [experiments/README.md](experiments/README.md).
 
 ## Data layout in HDFS
 
@@ -126,33 +135,15 @@ Labels: `0` = benign, `1` = malicious.
 
 ## Data
 
-### Getting the data (teammates)
+The raw data is a snapshot from 2026-12-13 (about 1 GB unpacked). It is not stored in this repository
+because of its size. The phishing feeds change every day, so downloading them again gives different data.
 
-Everyone uses the same snapshot of the raw data (taken on 2026-12-13). The phishing feeds change
-every day, so downloading them again gives different data. Download
-`malicious-url-data-2026-12-13.zip` (251 MB) from the group's Google Drive (link: ask Ayla), then
-run these from the repository root:
-
-```bash
-unzip malicious-url-data-2026-12-13.zip           # creates downloads/ (about 1 GB)
-shasum -a 256 -c downloads/SHA256SUMS              # optional: every line should say OK
-cd infra && docker compose exec client bash
-bash data/upload_raw.sh                            # downloads/ -> /data/raw in HDFS
-spark-submit data/clean.py                         # -> /data/clean and /data/samples (about 10 min)
-```
-
-Google Drive warns that it "can't scan this file for viruses". That is normal for large files.
-The archive contains only text, but the malicious lists are live phishing and malware links:
-never open them in a browser, and do not share the archive publicly.
-
-### Rebuilding the data from scratch
-
-Only needed for a new snapshot. It takes about 2 hours, and Kaggle and URLhaus must be downloaded by hand:
+A new snapshot can be made with the script below. It takes about 2 hours, and the Kaggle and URLhaus
+files must be downloaded by hand.
 
 ```bash
-bash data/download_sources.sh        # on your laptop: lists and Common Crawl sample -> downloads/
-bash data/upload_raw.sh              # in the client container: downloads/ -> /data/raw
-spark-submit data/clean.py           # /data/raw -> /data/clean, /data/samples, results/data_*.csv
+pip install pyarrow
+bash data/download_sources.sh        # outside the cluster, saves everything to downloads/
 ```
 
 | Source | Class | URLs after cleaning |
@@ -170,26 +161,45 @@ are stratified by label. `/data/samples/small` has about 50,000 rows for quick t
 
 `/data/clean` schema: `url` (string), `label` (int), `source` (string), `scheme` (string).
 
-**Important for features and models:**
-- `url` is stored **without the scheme and without a leading `www.`**, e.g. `example.com/login?a=1`.
-  Kaggle URLs often have no scheme, and the other sources almost always have one, so a
-  scheme-based feature would learn which source a URL came from instead of whether it is
-  malicious. For that reason `is_https` is always 0 on this data and should be left out of
-  the model. Do not use the `scheme` column as a feature either: it is kept for statistics only.
-- Kaggle's benign URLs are not used by default (`--keep-kaggle-benign` adds them back).
-  6.5% of them contain phishing words, against 1.2% for Common Crawl, so some are mislabelled.
-- A URL that was labelled both benign and malicious is kept as malicious (25 cases).
-- Benign URLs on a host that also serves a known malicious URL are removed, unless the domain is
-  in the Tranco top 10k (shared platforms such as GitHub).
-- Obvious label noise is removed: malicious entries that are a whole popular site
-  (such as `amazon.com`), and Kaggle "malicious" URLs on the Tranco top 1000. Kaggle marks, for example,
-  3,190 `tools.ietf.org` RFC pages as malicious.
-- At most 100 URLs per host are kept (`--max-per-host`). Before this cap, `raw.githubusercontent.com` alone had
-  153k malicious URLs, while no benign host has more than 20. Without the cap, the model learns
-  "GitHub = malicious", and the domain-based train/test split becomes uneven.
-- Known limitation: 7.3% of malicious hosts are IP addresses, against 0% of benign ones, because Common
-  Crawl hardly crawls IP-address URLs. `is_ip` is still a real signal, but the data overstates it.
-- Never open URLs from this dataset in a browser: the malicious ones are live phishing and malware links.
+**Cleaning choices**
+
+- URLs are stored without the scheme and a leading `www.`, e.g. `example.com/login?a=1`. These parts
+  mostly show which source a URL came from, so `is_https` and `scheme` are not used by the models.
+- Kaggle's benign URLs are left out because some of them are mislabelled.
+- A URL labelled both benign and malicious is kept as malicious (25 cases).
+- Benign URLs on a host that also serves a known malicious URL are removed, except on large shared
+  platforms such as GitHub.
+- Likely labelling mistakes on very popular sites are removed.
+- At most 100 URLs per host are kept, so a few huge hosts do not dominate the data.
+
+**Known limitation:** 7.3% of malicious URLs use an IP address as host, against almost none of the benign
+ones, so the data overstates this signal.
+
+**Warning:** many of these URLs are live phishing and malware links. They should never be opened in a browser.
+
+## Results
+
+Models on 71,793 test URLs from domains that were not seen in training:
+
+| Model | Precision | Recall | F1 | ROC-AUC | PR-AUC |
+|---|---|---|---|---|---|
+| **Gradient-Boosted Trees** | 0.764 | 0.618 | **0.683** | 0.946 | **0.769** |
+| Random Forest | 0.925 | 0.484 | 0.635 | 0.934 | 0.744 |
+| Logistic Regression | 0.655 | 0.527 | 0.584 | 0.914 | 0.647 |
+
+These are the versions without class weights. All six versions are in `results/model_metrics.csv`.
+
+| Workers | Data | Features | Training | Total |
+|---|---|---|---|---|
+| 1 | 10% | 187 s | 177 s | 364 s |
+| 2 | 10% | 127 s | 143 s | 270 s |
+| 4 | 10% | 113 s | 157 s | 270 s |
+| 4 | 25% | 201 s | 200 s | 401 s |
+
+- **Spark vs MapReduce:** both give identical values for 1,263,654 URLs. MapReduce was faster in two runs
+  (53 s against 63 s on average) and Spark in a later one (33 s against 38 s).
+- **HBase:** with 126,078 URLs loaded, one lookup takes 1.54 ms on average. The scores come from a model
+  trained again with the same settings on a similar sample.
 
 ## Cluster configuration
 
